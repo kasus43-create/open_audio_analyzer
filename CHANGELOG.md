@@ -10,6 +10,26 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### ✨ Added
+- **Every module says what it measures.** One line in Traditional Chinese under
+  each module's title — the Number Box's describes the metric it is set to — so
+  somebody new to metering can tell a true peak from a short-term loudness
+  without a manual. On by default; **Settings → Appearance → Module
+  descriptions** turns it off, and a module too short for the line and a
+  readable body drops the line rather than the meter. A tablet display follows
+  its own setting.
+- **A third built-in skin, Night Studio.** A blue-black slate whose accent,
+  warning and over colours read as green, amber and red. Like the other two it
+  cannot be overwritten; **Save as new** keeps an edited copy.
+- **Spectrum Analyzer → Ballistics…** sets the response time anywhere from 20
+  to 1000 ms, the peak-hold time from 0 to 10 seconds or forever, and the hold's
+  fall rate from 3 to 60 dB/s. The response time is the time constant of the
+  drawn curve and not a refresh rate: every frame the engine publishes is still
+  drawn. Picking a `Response` preset goes back to it. Nothing the engine
+  measures changes, and neither does what the cursor's tag prints.
+- **Oscilloscope → Scroll speed…** sets the rolling width to any span from 0.5
+  to 10 seconds — five seconds was the longest before — so the waveform scrolls
+  as slowly or as quickly as the material wants. Picking a `Time base` preset
+  goes back to it.
 - **The AppImage can update itself.** It carries update information, and every
   release now publishes the `.zsync` file beside it, so AppImageUpdate, or a
   tool built on it, replaces it with the newest release and downloads only the

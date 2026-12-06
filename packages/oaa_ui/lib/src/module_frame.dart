@@ -74,6 +74,7 @@ class ModuleFrame extends StatelessWidget {
     required this.title,
     required this.child,
     this.trailing,
+    this.hint,
     this.selected = false,
     this.bleed = false,
     this.onMenu,
@@ -90,6 +91,21 @@ class ModuleFrame extends StatelessWidget {
   /// sample rate, whatever the module needs to disambiguate itself when six of
   /// them are on screen.
   final Widget? trailing;
+
+  /// One line under the title saying what the module measures, in words a
+  /// reader who has never used a meter can follow — 「這在量什麼」.
+  ///
+  /// **A description, never a reading.** It is a constant per module kind and
+  /// it does not change with the signal, so it is text in the header and not a
+  /// paragraph on the frame path. Null draws the header exactly as it was
+  /// before the line existed — [titleBarHeight] tall — which is what the
+  /// setting that turns the line off has to give back.
+  ///
+  /// It sits *under* the rule rather than beside the title: a title bar is
+  /// twenty-four pixels and already carries the title, the trailing status and
+  /// the menu, and a description squeezed in beside them is ellipsised to
+  /// nothing on exactly the narrow modules that need it most.
+  final String? hint;
 
   /// Draws the emphasis border. Set while the module is being moved or resized.
   final bool selected;
@@ -122,6 +138,15 @@ class ModuleFrame extends StatelessWidget {
   /// this. Nothing here changes size — see `lib/src/canvas/grid_canvas.dart`.
   static const double titleBarHeight = 24;
 
+  /// Height of the description strip under the title bar, when there is one.
+  /// One line of [OaaType.caption] and the inset above and below it.
+  static const double hintHeight = 18;
+
+  /// Everything above the body: the title bar, and the description strip if
+  /// [hint] is set.
+  static double headerHeight({required bool hasHint}) =>
+      titleBarHeight + (hasHint ? hintHeight : 0);
+
   @override
   Widget build(BuildContext context) {
     final colors = OaaTheme.of(context);
@@ -142,6 +167,7 @@ class ModuleFrame extends StatelessWidget {
             border: selected ? colors.hairlineStrong : colors.hairline,
             borderWidth: selected ? OaaStroke.emphasis : OaaStroke.hairline,
             rule: colors.hairline,
+            ruleAt: headerHeight(hasHint: hint != null),
           ),
         ),
         Column(
@@ -153,6 +179,7 @@ class ModuleFrame extends StatelessWidget {
               onMenu: onMenu,
               colors: colors,
             ),
+            if (hint != null) _HintLine(hint: hint!, colors: colors),
             Expanded(child: _body()),
           ],
         ),
@@ -205,6 +232,7 @@ class _FramePainter extends MeterPainter {
     required this.border,
     required this.borderWidth,
     required this.rule,
+    required this.ruleAt,
   }) : _fillPaint = (Paint()..color = fill),
        _borderPaint = (Paint()
          ..color = border
@@ -223,6 +251,11 @@ class _FramePainter extends MeterPainter {
   final Color border;
   final double borderWidth;
   final Color rule;
+
+  /// How far down the rule is drawn: under the title bar, or under the
+  /// description strip when there is one, so the rule still divides the
+  /// words about the meter from the meter.
+  final double ruleAt;
 
   final Paint _fillPaint;
   final Paint _borderPaint;
@@ -278,8 +311,8 @@ class _FramePainter extends MeterPainter {
     // job is to be continuous, and it reads as the divider sitting on top of
     // the selection rather than inside it.
     canvas.drawLine(
-      Offset(borderWidth, ModuleFrame.titleBarHeight),
-      Offset(size.width - borderWidth, ModuleFrame.titleBarHeight),
+      Offset(borderWidth, ruleAt),
+      Offset(size.width - borderWidth, ruleAt),
       _rulePaint,
     );
   }
@@ -290,7 +323,42 @@ class _FramePainter extends MeterPainter {
       oldDelegate.lit != lit ||
       oldDelegate.border != border ||
       oldDelegate.borderWidth != borderWidth ||
-      oldDelegate.rule != rule;
+      oldDelegate.rule != rule ||
+      oldDelegate.ruleAt != ruleAt;
+}
+
+/// The description under the title. Inert, like the rest of the chrome — a
+/// `RenderParagraph` takes hits, see this file's header.
+class _HintLine extends StatelessWidget {
+  const _HintLine({required this.hint, required this.colors});
+
+  final String hint;
+  final OaaColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: ModuleFrame.hintHeight,
+      child: Padding(
+        // The title's left inset, so the two lines start in one column.
+        padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.xs),
+        child: IgnorePointer(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              hint,
+              style: OaaType.caption.copyWith(
+                color: colors.textMuted,
+                height: 1.0,
+              ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _TitleBar extends StatelessWidget {

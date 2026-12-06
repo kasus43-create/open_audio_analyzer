@@ -189,6 +189,7 @@ class OscilloscopeModule extends StatefulWidget {
     required this.engine,
     required this.clock,
     this.timeBase = ScopeTimeBase.s1,
+    this.rollSeconds,
     this.sync = ScopeSync.free,
     this.division = ScopeDivision.bar1,
     this.grid = ScopeGrid.straight,
@@ -209,6 +210,15 @@ class OscilloscopeModule extends StatefulWidget {
   /// How much time the width holds. See [ScopeTimeBase] — it also decides
   /// whether the window is triggered or rolling.
   final ScopeTimeBase timeBase;
+
+  /// A rolling span that replaces [timeBase] when it is set — the waveform's
+  /// scroll speed. See [ScopeSpan].
+  final double? rollSeconds;
+
+  /// What the width holds: [rollSeconds] if set, else [timeBase].
+  ScopeSpan get span => rollSeconds == null
+      ? ScopeSpan.of(timeBase)
+      : ScopeSpan.rolling(rollSeconds!);
 
   /// What the window is locked to. See [ScopeSync].
   final ScopeSync sync;
@@ -524,7 +534,7 @@ class _OscilloscopeModuleState extends State<OscilloscopeModule> {
   Color? _builtColor;
   Color? _builtAccent;
   ScopeFront? _builtFront;
-  ScopeTimeBase? _builtSpan;
+  ScopeSpan? _builtSpan;
   String? _builtDivision;
 
   @override
@@ -623,12 +633,12 @@ class _OscilloscopeModuleState extends State<OscilloscopeModule> {
     if (_builtColor != colors.textFaint ||
         _builtAccent != colors.accent ||
         _builtFront != widget.front ||
-        _builtSpan != widget.timeBase ||
+        _builtSpan != widget.span ||
         _builtDivision != division) {
       _builtColor = colors.textFaint;
       _builtAccent = colors.accent;
       _builtFront = widget.front;
-      _builtSpan = widget.timeBase;
+      _builtSpan = widget.span;
       _builtDivision = division;
       final style = OaaType.tick.copyWith(color: colors.textFaint);
       _leftLabel = layoutParagraph('L', style);
@@ -640,7 +650,7 @@ class _OscilloscopeModuleState extends State<OscilloscopeModule> {
       final leads = widget.front == ScopeFront.left;
       _leftKey = layoutParagraph('L', leads ? front : back);
       _rightKey = layoutParagraph('R', leads ? back : front);
-      _spanLabel = layoutParagraph(widget.timeBase.label, style);
+      _spanLabel = layoutParagraph(widget.span.label, style);
       _divisionLabel = layoutParagraph(division, style);
     }
 
@@ -657,7 +667,7 @@ class _OscilloscopeModuleState extends State<OscilloscopeModule> {
         engine: widget.engine,
         colors: colors,
         state: this,
-        timeBase: widget.timeBase,
+        timeBase: widget.span,
         sync: widget.sync,
         division: widget.division,
         grid: widget.grid,
@@ -689,7 +699,7 @@ class _OscilloscopeModuleState extends State<OscilloscopeModule> {
     final keyed = widget.stereo == ScopeStereo.overlay && _channels > 1;
     final span = widget.sync == ScopeSync.tempo && _hasTempo
         ? division
-        : widget.timeBase.label;
+        : widget.span.label;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1332,7 +1342,7 @@ class _ScopeHistory {
 
   int _columns = 0;
   int _sampleRate = 0;
-  ScopeTimeBase? _base;
+  ScopeSpan? _base;
 
   /// The width of a tempo-locked window in quarter notes, or null when the
   /// display is free-running.
@@ -1429,7 +1439,7 @@ class _ScopeHistory {
   /// clears on a resize for the same reason.
   void configure({
     required int columns,
-    required ScopeTimeBase base,
+    required ScopeSpan base,
     required int sampleRate,
     required double? quarters,
     required bool sweep,
@@ -2181,7 +2191,7 @@ class _OscilloscopePainter extends MeterPainter {
   final MeterSource engine;
   final OaaColors colors;
   final _OscilloscopeModuleState state;
-  final ScopeTimeBase timeBase;
+  final ScopeSpan timeBase;
   final ScopeSync sync;
   final ScopeDivision division;
   final ScopeGrid grid;

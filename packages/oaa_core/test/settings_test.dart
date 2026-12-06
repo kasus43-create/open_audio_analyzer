@@ -314,5 +314,13 @@ void main() {
       expect(AppSettings.fromJson(saved).keepDisplayAwake, isFalse);
       expect(AppSettings.fromJson(const {}).keepDisplayAwake, isTrue);
     });
+
+    test('module descriptions are on by default, and the choice survives', () {
+      expect(const AppSettings().showModuleHints, isTrue);
+      final saved = const AppSettings(showModuleHints: false).toJson();
+      expect(AppSettings.fromJson(saved).showModuleHints, isFalse);
+      // A settings file written before the setting existed opens with it on.
+      expect(AppSettings.fromJson(const {}).showModuleHints, isTrue);
+    });
   });
 }

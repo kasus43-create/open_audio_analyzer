@@ -20,6 +20,7 @@ import '../modules/stereo_cloud.dart';
 import '../modules/super_meter.dart';
 import '../modules/validator.dart';
 import '../modules/vu_meter.dart';
+import 'module_descriptions.dart';
 
 /// Turns a [ModuleSpec] into a widget.
 ///
@@ -40,6 +41,7 @@ class ModuleHost extends StatelessWidget {
     required this.selected,
     required this.onMenu,
     this.onOption,
+    this.showHint = false,
     super.key,
   });
 
@@ -72,10 +74,40 @@ class ModuleHost extends StatelessWidget {
   /// canvas's menu, which is where a closed set of named choices belongs.
   final void Function(String key, Object? value)? onOption;
 
+  /// Whether the frame carries the module's one-line description — see
+  /// `moduleDescription` and [AppSettings.showModuleHints]. Off by default so
+  /// that a caller that has not been told about the setting draws the module
+  /// as it always has.
+  final bool showHint;
+
   @override
   Widget build(BuildContext context) {
+    if (!showHint) return _frame(hint: null);
+
+    // **The description gives way to the meter, never the other way round.**
+    // A module that is legal and readable without the line must not become
+    // `TOO SMALL` because of it, so the line is dropped on any module whose
+    // body would fall under its kind's minimum with the line in place. The
+    // reader loses a sentence about the meter rather than the meter.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final body =
+            constraints.maxHeight -
+            ModuleFrame.headerHeight(hasHint: true) -
+            2 * Space.smd;
+        final fits =
+            !constraints.hasBoundedHeight || body >= spec.kind.minBodyHeight;
+        return _frame(
+          hint: fits ? moduleDescription(spec.kind, metric: spec.metric) : null,
+        );
+      },
+    );
+  }
+
+  Widget _frame({required String? hint}) {
     return ModuleFrame(
       title: spec.titleIn(naming),
+      hint: hint,
       selected: selected,
       onMenu: onMenu,
       // Two kinds paint past the frame's inset, and both for the same reason:
@@ -119,6 +151,12 @@ class ModuleHost extends StatelessWidget {
           ? const ModuleTooSmall()
           : _meter(),
     );
+  }
+
+  /// The `roll_s` option, or null when the time base is a preset.
+  static double? _rollOf(ModuleSpec spec) {
+    final roll = spec.options['roll_s'];
+    return roll is num && roll.isFinite ? roll.toDouble() : null;
   }
 
   Widget _meter() {
@@ -185,6 +223,7 @@ class ModuleHost extends StatelessWidget {
         clock: clock,
         source: spec.spectrumSource,
         response: spec.spectrumResponse,
+        ballistics: spec.spectrumBallistics,
         tilt: spec.spectrumTilt,
         range: spec.spectrumRange,
       ),
@@ -198,6 +237,7 @@ class ModuleHost extends StatelessWidget {
         engine: engine,
         clock: clock,
         timeBase: spec.scopeTimeBase,
+        rollSeconds: _rollOf(spec),
         sync: spec.scopeSync,
         division: spec.scopeDivision,
         grid: spec.scopeGrid,

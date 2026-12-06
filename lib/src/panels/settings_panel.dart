@@ -420,6 +420,18 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
           'follows while you drag; it is also a JSON file you can write by '
           'hand, and one that sets as few as one colour inherits the rest.',
       children: [
+        PanelRow(
+          label: 'Module descriptions',
+          note:
+              'One line under each module\'s title saying what it measures, '
+              'in Chinese — for anybody reading these meters for the first '
+              'time. Off gives the space back to the meters.',
+          child: OaaToggle(
+            semanticLabel: 'Module descriptions',
+            value: settings.showModuleHints,
+            onChanged: ref.read(settingsProvider.notifier).setShowModuleHints,
+          ),
+        ),
         for (final skin in skins)
           PanelListRow(
             title: skin.name,

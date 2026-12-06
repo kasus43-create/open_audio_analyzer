@@ -492,9 +492,25 @@ void main() {
       );
 
       expect(container.read(settingsProvider).restoreSession, isTrue);
-      await _tap(tester, find.byType(OaaToggle));
+      await _tap(tester, _toggle('Restore the last layout at launch'));
 
       expect(container.read(settingsProvider).restoreSession, isFalse);
+    });
+
+    testWidgets('the module descriptions toggle writes through', (
+      tester,
+    ) async {
+      final container = await _container(tester);
+      await _open(
+        tester,
+        container,
+        SettingsPanel(remote: _remoteService(), plugins: _pluginLink()),
+      );
+
+      expect(container.read(settingsProvider).showModuleHints, isTrue);
+      await _tap(tester, _toggle('Module descriptions'));
+
+      expect(container.read(settingsProvider).showModuleHints, isFalse);
     });
 
     testWidgets('it says so when there is nowhere to save', (tester) async {
@@ -1327,3 +1343,8 @@ class _SilentSource implements MeterSource {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
+
+/// The settings panel has more than one toggle; find one by what it sets.
+Finder _toggle(String label) => find.byWidgetPredicate(
+  (widget) => widget is OaaToggle && widget.semanticLabel == label,
+);

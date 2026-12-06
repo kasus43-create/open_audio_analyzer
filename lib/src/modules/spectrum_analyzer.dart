@@ -93,6 +93,7 @@ class SpectrumAnalyzerModule extends StatefulWidget {
     required this.clock,
     this.source = SpectrumSource.all,
     this.response = SpectrumResponse.normal,
+    this.ballistics = const SpectrumBallistics(),
     this.tilt = SpectrumTilt.db4p5,
     this.range = SpectrumRange.db90,
     this.cursor,
@@ -110,6 +111,11 @@ class SpectrumAnalyzerModule extends StatefulWidget {
   /// How fast the curve follows what the engine publishes. See
   /// [SpectrumResponse] for why this is a time constant and not a frame rate.
   final SpectrumResponse response;
+
+  /// The continuous form of the same three ballistics: a time constant that
+  /// overrides [response] when it is set, how long the drawn hold stays at a
+  /// maximum and how fast it falls after. See [SpectrumBallistics].
+  final SpectrumBallistics ballistics;
 
   /// How far the drawn curve is rotated, per octave about 1 kHz. See
   /// [SpectrumTilt] — it moves the picture and nothing else.
@@ -151,18 +157,12 @@ class SpectrumCursor extends ChangeNotifier {
   }
 }
 
-/// How long a band sits at its maximum before the drawn hold lets it down, and
-/// how fast it falls after.
-///
-/// The same numbers as `OAA_SPECTRUM_HOLD_SECONDS` and
-/// `OAA_SPECTRUM_FALL_DB_PER_SECOND` in `engine/src/oaa_spectrum.h`, restated
-/// because that header is on the far side of an ABI this module never links —
-/// the tablet runs this file with no engine at all. The engine holds the raw
-/// bands on the same schedule this file holds the drawn ones, so a hold reads
-/// the same whichever side of the wire is doing it. Move one and move the
-/// other.
-const double _holdSeconds = 1.5;
-const double _fallDbPerSecond = 12;
+// How long a band sits at its maximum before the drawn hold lets it down, and
+// how fast it falls after, are settings now — see [SpectrumBallistics], whose
+// defaults are `OAA_SPECTRUM_HOLD_SECONDS` and `OAA_SPECTRUM_FALL_DB_PER_SECOND`
+// from `engine/src/oaa_spectrum.h`. The engine keeps its own hold over the raw
+// bands on those defaults whatever is chosen here; this module draws a hold of
+// the drawn curve, which is why the drawn one can be a setting at all.
 
 /// A plot narrower or shorter than this draws nothing, and takes no cursor.
 const double _minPlotWidth = 60;
@@ -202,7 +202,8 @@ class _SpectrumAnalyzerModuleState extends State<SpectrumAnalyzerModule> {
   /// The peak hold actually drawn, per band, in dB.
   ///
   /// The envelope of [_shown]: the highest the *drawn* curve has been, held for
-  /// [_holdSeconds] and then let down at [_fallDbPerSecond], and folded through
+  /// [SpectrumBallistics.holdSeconds] and then let down at
+  /// [SpectrumBallistics.fallDbPerSecond], and folded through
   /// the same pole as the curve so the two move together. The engine's own hold
   /// over the raw bands — `spectrumPeak` — is a truer maximum, and it is the
   /// wrong line to draw here: it jumps to a new peak the instant one lands
@@ -253,7 +254,12 @@ class _SpectrumAnalyzerModuleState extends State<SpectrumAnalyzerModule> {
   /// 30 fps the clock reads fewer of the engine's ~47 published frames per
   /// second than at 120, and a fixed per-fold coefficient would make Normal
   /// slower on a laptop than on a workstation.
-  void _advance(MeterSource engine, double tau, SpectrumSource source) {
+  void _advance(
+    MeterSource engine,
+    double tau,
+    SpectrumSource source,
+    SpectrumBallistics ballistics,
+  ) {
     final elapsed = engine.elapsedSeconds;
     final dt = elapsed - _seenElapsed;
     _seenElapsed = elapsed;
@@ -297,11 +303,13 @@ class _SpectrumAnalyzerModuleState extends State<SpectrumAnalyzerModule> {
       var held = reseat ? level : _shownHold[band];
       if (level >= held) {
         held = level;
-        _holdLeft[band] = _holdSeconds;
+        // Infinity is a float32 value and counts down to itself, so an
+        // infinite hold needs no branch of its own here.
+        _holdLeft[band] = ballistics.holdSeconds;
       } else if (_holdLeft[band] > 0) {
         _holdLeft[band] -= step;
       } else {
-        held -= _fallDbPerSecond * step;
+        held -= ballistics.fallDbPerSecond * step;
         if (held < level) held = level;
       }
 
@@ -652,6 +660,7 @@ class _SpectrumAnalyzerModuleState extends State<SpectrumAnalyzerModule> {
             graticule: _graticule!,
             source: widget.source,
             response: widget.response,
+            ballistics: widget.ballistics,
             tilt: widget.tilt,
             state: this,
             // The clock for the signal, the cursor for the cursor — see
@@ -719,6 +728,7 @@ class _SpectrumPainter extends MeterPainter {
     required this.graticule,
     required this.source,
     required this.response,
+    required this.ballistics,
     required this.tilt,
     required this.state,
     required Listenable repaint,
@@ -766,6 +776,7 @@ class _SpectrumPainter extends MeterPainter {
   final ScaleGraticule graticule;
   final SpectrumSource source;
   final SpectrumResponse response;
+  final SpectrumBallistics ballistics;
   final SpectrumTilt tilt;
   final _SpectrumAnalyzerModuleState state;
 
@@ -871,7 +882,12 @@ class _SpectrumPainter extends MeterPainter {
     }
 
     if (engine.generation != state._seenGeneration) {
-      state._advance(engine, response.timeConstant, source);
+      state._advance(
+        engine,
+        ballistics.timeConstantFor(response),
+        source,
+        ballistics,
+      );
       state._seenGeneration = engine.generation;
     }
 
@@ -1082,6 +1098,7 @@ class _SpectrumPainter extends MeterPainter {
       oldDelegate.colors != colors ||
       oldDelegate.source != source ||
       oldDelegate.response != response ||
+      oldDelegate.ballistics != ballistics ||
       oldDelegate.tilt != tilt ||
       !identical(oldDelegate.engine, engine) ||
       !identical(oldDelegate.graticule, graticule);
