@@ -381,6 +381,143 @@ enum SpectrumResponse {
   }
 }
 
+/// The spectrum analyser's three display ballistics as numbers: how fast the
+/// curve follows, how long the hold line stays at a maximum, and how fast it
+/// falls after.
+///
+/// **All three are views of the same measurement.** None changes what the
+/// engine computes, what the cursor's tag prints as the band's level, or what
+/// any other module reads; they decide how the *drawn* curve and the *drawn*
+/// hold move. That is why they are free to be continuous, and why they live in
+/// the layout beside the tilt and the range rather than in the engine.
+///
+/// **The response is still a time constant, not a refresh interval.** "Update
+/// speed, 20 to 1000 ms" reads like a redraw rate, and a redraw rate is the one
+/// thing a meter must not have — see [SpectrumResponse]: a display that drew one
+/// published frame in ten would simply not show the other nine. So the number
+/// is the one-pole's time constant in milliseconds, the analyser still folds
+/// every frame the engine publishes, and 1000 ms means a curve that takes a
+/// second to cover 63 % of a step rather than one that updates once a second.
+/// [SpectrumResponse.fast] — no averaging at all — is still the Response menu's
+/// first row, and choosing any row there clears the number.
+///
+/// **An infinite hold is a maximum since the last reset**, not a frozen
+/// picture: a band that goes higher still moves the line up, and what clears it
+/// is what clears every hold — a reset of the measurement or a discontinuity in
+/// the source. It is stored as the string `"infinite"` because JSON has no
+/// infinity.
+class SpectrumBallistics {
+  const SpectrumBallistics({
+    this.responseSeconds,
+    this.holdSeconds = defaultHoldSeconds,
+    this.fallDbPerSecond = defaultFallDbPerSecond,
+  });
+
+  /// The one-pole's time constant, or null to use the [SpectrumResponse]
+  /// preset the module is set to.
+  final double? responseSeconds;
+
+  /// Seconds a band's hold sits at its maximum before it starts to fall.
+  /// [double.infinity] holds until the measurement is reset.
+  final double holdSeconds;
+
+  /// How fast the hold falls once it does, in dB per second.
+  final double fallDbPerSecond;
+
+  /// The same numbers as `OAA_SPECTRUM_HOLD_SECONDS` and
+  /// `OAA_SPECTRUM_FALL_DB_PER_SECOND` in `engine/src/oaa_spectrum.h`, which
+  /// is what every analyser drew before these were settings. The engine's own
+  /// hold over the raw bands keeps those values whatever is chosen here; see
+  /// the header of `spectrum_analyzer.dart` for why the drawn line is a hold
+  /// of the drawn curve and not that one.
+  static const double defaultHoldSeconds = 1.5;
+  static const double defaultFallDbPerSecond = 12;
+
+  /// The ranges the controls offer, and what a preset is clamped to on read —
+  /// a hand-edited file asking for a 0 ms time constant or a hold that falls at
+  /// ten thousand decibels a second draws as the nearest value the control
+  /// could have set.
+  static const double minResponseSeconds = 0.020;
+  static const double maxResponseSeconds = 1.0;
+  static const double maxFiniteHoldSeconds = 10;
+  static const double minFallDbPerSecond = 3;
+  static const double maxFallDbPerSecond = 60;
+
+  static const String infiniteHold = 'infinite';
+
+  /// The effective time constant, given the module's preset.
+  double timeConstantFor(SpectrumResponse response) =>
+      responseSeconds ?? response.timeConstant;
+
+  bool get holdsForever => holdSeconds.isInfinite;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SpectrumBallistics &&
+      other.responseSeconds == responseSeconds &&
+      other.holdSeconds == holdSeconds &&
+      other.fallDbPerSecond == fallDbPerSecond;
+
+  @override
+  int get hashCode =>
+      Object.hash(responseSeconds, holdSeconds, fallDbPerSecond);
+}
+
+/// How much time the oscilloscope's width holds — a [ScopeTimeBase] preset, or
+/// a rolling span dragged to any value between [minRollSeconds] and
+/// [maxRollSeconds].
+///
+/// **A rolling span is the waveform's scroll speed, said the other way round.**
+/// The width always holds [seconds] of audio and scrolls right to left, so ten
+/// seconds across the width is a slow scroll and half a second is a fast one;
+/// the module draws every published measurement at every span, so the setting
+/// changes how much history is visible and never how much is measured.
+///
+/// Only the rolling range is continuous. Below [ScopeTimeBase.longestTriggered]
+/// the display is triggered rather than rolling, and a triggered window keeps
+/// raw audio for its whole span plus somewhere to search, which is what the
+/// presets are sized against — see [ScopeTimeBase].
+class ScopeSpan {
+  const ScopeSpan._(this.seconds, this.isTriggered, this.label);
+
+  /// One of the presets, exactly as it behaved before spans were continuous.
+  factory ScopeSpan.of(ScopeTimeBase base) =>
+      ScopeSpan._(base.seconds, base.isTriggered, base.label);
+
+  /// A rolling span, clamped to the range the control offers.
+  factory ScopeSpan.rolling(double seconds) {
+    final s = seconds.clamp(minRollSeconds, maxRollSeconds).toDouble();
+    return ScopeSpan._(s, false, formatSeconds(s));
+  }
+
+  static const double minRollSeconds = 0.5;
+  static const double maxRollSeconds = 10;
+
+  final double seconds;
+  final bool isTriggered;
+
+  /// What the strip under the plot prints for the width.
+  final String label;
+
+  /// `750 ms`, `2.5 s`, `10 s` — the spelling the presets use.
+  static String formatSeconds(double s) {
+    if (s < 1) return '${(s * 1000).round()} ms';
+    final tenths = (s * 10).round() / 10;
+    return tenths == tenths.roundToDouble()
+        ? '${tenths.round()} s'
+        : '${tenths.toStringAsFixed(1)} s';
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ScopeSpan &&
+      other.seconds == seconds &&
+      other.isTriggered == isTriggered;
+
+  @override
+  int get hashCode => Object.hash(seconds, isTriggered);
+}
+
 /// How much the Histogram averages its two bands over before drawing them.
 ///
 /// **A window in seconds, not in columns.** The module folds measurements into
@@ -1263,6 +1400,45 @@ class ModuleSpec {
       SpectrumResponse.fromId(options['response'] as String? ?? '') ??
       SpectrumResponse.normal;
 
+  /// The analyser's continuous ballistics. See [SpectrumBallistics].
+  ///
+  /// Read from three options — `response_ms`, `hold_s` and `fall_db_s` — each
+  /// of which may be absent, in which case that one keeps the behaviour every
+  /// analyser had before it was a setting. A value of the wrong type is
+  /// treated as absent and a number out of range is clamped, for the reason
+  /// on [SpectrumBallistics.minResponseSeconds].
+  SpectrumBallistics get spectrumBallistics {
+    double? number(String key) {
+      final value = options[key];
+      return value is num && value.isFinite ? value.toDouble() : null;
+    }
+
+    final ms = number('response_ms');
+    final hold = options['hold_s'] == SpectrumBallistics.infiniteHold
+        ? double.infinity
+        : (number('hold_s') ?? SpectrumBallistics.defaultHoldSeconds)
+              .clamp(0.0, SpectrumBallistics.maxFiniteHoldSeconds)
+              .toDouble();
+    return SpectrumBallistics(
+      responseSeconds: ms == null
+          ? null
+          : (ms / 1000)
+                .clamp(
+                  SpectrumBallistics.minResponseSeconds,
+                  SpectrumBallistics.maxResponseSeconds,
+                )
+                .toDouble(),
+      holdSeconds: hold,
+      fallDbPerSecond:
+          (number('fall_db_s') ?? SpectrumBallistics.defaultFallDbPerSecond)
+              .clamp(
+                SpectrumBallistics.minFallDbPerSecond,
+                SpectrumBallistics.maxFallDbPerSecond,
+              )
+              .toDouble(),
+    );
+  }
+
   /// How far the analyser rotates what it draws. See [SpectrumTilt].
   ///
   /// Defaults to [SpectrumTilt.db4p5], which is the tilt that draws a mix as
@@ -1317,6 +1493,16 @@ class ModuleSpec {
   ScopeTimeBase get scopeTimeBase =>
       ScopeTimeBase.fromId(options['timeBase'] as String? ?? '') ??
       ScopeTimeBase.s1;
+
+  /// What the oscilloscope's width holds: the `roll_s` option when it is set —
+  /// a rolling span from the scroll-speed control — else [scopeTimeBase]. See
+  /// [ScopeSpan].
+  ScopeSpan get scopeSpan {
+    final roll = options['roll_s'];
+    return roll is num && roll.isFinite
+        ? ScopeSpan.rolling(roll.toDouble())
+        : ScopeSpan.of(scopeTimeBase);
+  }
 
   /// What the oscilloscope's window is locked to. See [ScopeSync].
   ///

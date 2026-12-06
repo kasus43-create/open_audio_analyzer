@@ -237,12 +237,16 @@ offline report.
 
 The Spectrum Analyzer **draws** an average of these bands rather than the last
 one published, and says which in its own menu: `Response` is Fast (no
-averaging), Normal (120 ms) or Slow (500 ms), and Normal is the default. The
-averaging is one pole per band on the dB value being drawn — a display
+averaging), Normal (120 ms) or Slow (500 ms), and Normal is the default;
+`Ballistics…` sets the time constant to any value from 20 to 1000 ms instead.
+The averaging is one pole per band on the dB value being drawn — a display
 ballistic, in the sense a VU movement is one, not a power average of the signal.
 The line above the curve is the **envelope of that curve**: the highest it has
-been, held for 1.5 s and then let down at 12 dB/s, which is the schedule the
-engine's own `Spectrum peak` follows. It therefore moves with the curve instead
+been, held and then let down — by default for 1.5 s and at 12 dB/s, which is the
+schedule the engine's own `Spectrum peak` follows. `Ballistics…` sets the hold
+from 0 to 10 s or forever (until the measurement is reset) and the fall from 3
+to 60 dB/s; that changes the drawn line only, and `Spectrum peak` keeps the
+engine's schedule whatever is chosen. It therefore moves with the curve instead
 of snapping to a peak the curve is still easing towards, and on a slow response
 it sits below a peak the programme really reached, because the curve it is
 holding never went there. Fast is the setting that catches a click.

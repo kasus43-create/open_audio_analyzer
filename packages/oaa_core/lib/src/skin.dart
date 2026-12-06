@@ -252,16 +252,19 @@ class Skin {
 
 /// The skins Open Audio Analyzer ships with.
 ///
-/// Two, and deliberately two. A built-in skin is a maintenance obligation — it
-/// has to be re-checked every time a module introduces a new way of using a
-/// role — and the value of a third dark variant is close to zero once users can
-/// write their own. What the pair does buy is proof that the roles are
-/// semantic: [daylight] inverts the entire lightness ordering, and if any
-/// painter had reached for "the dark one" instead of a role it would be obvious
-/// immediately.
+/// Three. A built-in skin is a maintenance obligation — it has to be
+/// re-checked every time a module introduces a new way of using a role, and
+/// `skin_contrast_test.dart` does that check for every entry in [all] — so the
+/// set stays small. The first pair buys proof that the roles are semantic:
+/// [daylight] inverts the entire lightness ordering, and if any painter had
+/// reached for "the dark one" instead of a role it would be obvious
+/// immediately. [nightStudio] is the third, and it earns its place differently:
+/// it is the palette of the redesigned interface, a cooler and slightly lifted
+/// dark whose three verdict hues are the ones the design reads as green, amber
+/// and red, so it is the skin that design is checked against.
 ///
-/// **Which is also why neither can be changed or deleted.** A user file naming
-/// one of these two ids is ignored rather than shadowing it, and the editor
+/// **Which is also why none can be changed or deleted.** A user file naming
+/// one of these ids is ignored rather than shadowing it, and the editor
 /// offers to copy rather than to overwrite — see `SkinLibraryController` in the
 /// application. A reference point a file on disk can quietly redefine proves
 /// nothing, and it is the one arrangement in which "put it back the way it was"
@@ -323,7 +326,38 @@ abstract final class BuiltInSkins {
     },
   );
 
-  static const List<Skin> all = [precisionInstrument, daylight];
+  /// Blue-black slate, the redesign's palette. Green in target, amber near a
+  /// limit, red over it.
+  ///
+  /// The panel is a step lighter than [precisionInstrument]'s and bluer, and
+  /// the canvas under it is the darker of the two, so a module reads as a card
+  /// lifted off the window rather than as a lit plate. The accent is a green
+  /// rather than a teal because in this palette it carries one meaning only —
+  /// "in target" — and green is the hue that sentence is usually written in.
+  /// Every role clears the floors in `skin_contrast.dart`; the narrowest is the
+  /// meter track against the panel, at 1.43:1 over a floor of 1.4.
+  static const Skin nightStudio = Skin(
+    id: 'night-studio',
+    name: 'Night Studio',
+    note: 'Blue-black slate. Green in target, amber near a limit, red over it.',
+    colors: {
+      SkinColor.background: 0xFF0D1015,
+      SkinColor.panel: 0xFF161B22,
+      SkinColor.panelRaised: 0xFF1E242D,
+      SkinColor.hairline: 0xFF2A323C,
+      SkinColor.hairlineStrong: 0xFF6B7787,
+      SkinColor.textPrimary: 0xFFE6EAF0,
+      SkinColor.textMuted: 0xFF9BA5B2,
+      SkinColor.textFaint: 0xFF5E6976,
+      SkinColor.accent: 0xFF3DDC97,
+      SkinColor.warn: 0xFFF5A524,
+      SkinColor.over: 0xFFFF6B6B,
+      SkinColor.meterTrack: 0xFF2E3742,
+      SkinColor.meterFill: 0xFF7D8896,
+    },
+  );
+
+  static const List<Skin> all = [precisionInstrument, daylight, nightStudio];
 
   static const Skin fallback = precisionInstrument;
 

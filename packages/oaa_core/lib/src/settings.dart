@@ -64,6 +64,7 @@ class AppSettings {
     this.dynamicsNaming = DynamicsNaming.defaultNaming,
     this.recentHosts = const [],
     this.keepDisplayAwake = true,
+    this.showModuleHints = true,
   });
 
   final AudioSourceKind sourceKind;
@@ -141,6 +142,17 @@ class AppSettings {
   /// keep the system's own timeout.
   final bool keepDisplayAwake;
 
+  /// Whether every module carries a line under its title saying what it
+  /// measures — 「這在量什麼」.
+  ///
+  /// On by default, because the line is for somebody who does not yet know
+  /// what a true peak is, and that person will not go looking for a setting to
+  /// find out. Off gives back the eighteen pixels a module's body lost to it,
+  /// which on a dense canvas is the difference between a plot and
+  /// `TOO SMALL`. A preference of this machine, like the skin: a tablet showing
+  /// this canvas decides for itself.
+  final bool showModuleHints;
+
   /// [clearDevice] and [clearRemoteDisplayName] exist because null means *keep*
   /// everywhere else in here, and both of those fields have a null that is an
   /// instruction rather than an absence: no device chosen, and "advertise under
@@ -163,6 +175,7 @@ class AppSettings {
     DynamicsNaming? dynamicsNaming,
     List<RecentHost>? recentHosts,
     bool? keepDisplayAwake,
+    bool? showModuleHints,
   }) => AppSettings(
     sourceKind: sourceKind ?? this.sourceKind,
     deviceId: clearDevice ? null : (deviceId ?? this.deviceId),
@@ -179,6 +192,7 @@ class AppSettings {
     dynamicsNaming: dynamicsNaming ?? this.dynamicsNaming,
     recentHosts: recentHosts ?? this.recentHosts,
     keepDisplayAwake: keepDisplayAwake ?? this.keepDisplayAwake,
+    showModuleHints: showModuleHints ?? this.showModuleHints,
   );
 
   Map<String, Object?> toJson() => {
@@ -197,6 +211,7 @@ class AppSettings {
     if (recentHosts.isNotEmpty)
       'recent_hosts': [for (final host in recentHosts) host.toJson()],
     'keep_display_awake': keepDisplayAwake,
+    'show_module_hints': showModuleHints,
   };
 
   /// Reads settings, substituting the default for anything missing or absurd.
@@ -262,6 +277,8 @@ class AppSettings {
           : const [],
       keepDisplayAwake:
           json['keep_display_awake'] as bool? ?? defaults.keepDisplayAwake,
+      showModuleHints:
+          json['show_module_hints'] as bool? ?? defaults.showModuleHints,
     );
   }
 }

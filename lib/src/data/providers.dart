@@ -152,6 +152,11 @@ class SettingsController extends Notifier<AppSettings> {
     _update(state.copyWith(keepDisplayAwake: value));
   }
 
+  void setShowModuleHints(bool value) {
+    if (value == state.showModuleHints) return;
+    _update(state.copyWith(showModuleHints: value));
+  }
+
   /// Records what the user is listening to, so the next launch reopens it.
   void setSource(AudioSourceKind kind, {String? deviceId, String? deviceName}) {
     if (kind != AudioSourceKind.device) {
@@ -199,6 +204,12 @@ final targetFpsProvider = Provider<int>(
 /// the tablet is sent it over the wire beside the skin and the target.
 final dynamicsNamingProvider = Provider<DynamicsNaming>(
   (ref) => ref.watch(settingsProvider.select((s) => s.dynamicsNaming)),
+);
+
+/// Whether modules show their one-line description. See
+/// [AppSettings.showModuleHints].
+final showModuleHintsProvider = Provider<bool>(
+  (ref) => ref.watch(settingsProvider.select((s) => s.showModuleHints)),
 );
 
 // --- Calibrations ----------------------------------------------------------
@@ -361,14 +372,14 @@ class SkinLibraryController extends Notifier<List<Skin>> {
   @override
   List<Skin> build() => _merge(ref.watch(startupConfigProvider).skins);
 
-  /// The two shipped skins, then the user's own.
+  /// The shipped skins, then the user's own.
   ///
   /// **A built-in cannot be shadowed, and this is where that is enforced.** A
   /// user file that names `precision-instrument` is ignored rather than
   /// replacing it. Delivery targets work the other way round on purpose — a
   /// target is a claim about somebody else's published specification and has to
   /// be correctable without a release — but a skin is not a claim about
-  /// anything. The two built-ins exist to *prove the roles are semantic*:
+  /// anything. The first two built-ins exist to *prove the roles are semantic*:
   /// `daylight` inverts the entire lightness ordering, and if any painter had
   /// reached for "the dark one" instead of a role it would be obvious
   /// immediately. A pair of reference points a file on disk can quietly

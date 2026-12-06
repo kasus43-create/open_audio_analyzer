@@ -93,6 +93,7 @@ class DisplayPreferences {
     this.onTargetFps,
     this.keepAwake = false,
     this.onKeepAwake,
+    this.showModuleHints = false,
   });
 
   /// Hosts shown before, for the picker. See `AppSettings.recentHosts`.
@@ -112,6 +113,12 @@ class DisplayPreferences {
   /// Whether the screen stays on while a host is attached.
   final bool keepAwake;
   final ValueChanged<bool>? onKeepAwake;
+
+  /// Whether each module carries its one-line description:
+  /// `AppSettings.showModuleHints`, the same setting this device's own canvas
+  /// reads. A display decides this for itself — it is a preference of the
+  /// person holding the tablet, not part of the layout the host sent.
+  final bool showModuleHints;
 
   /// Whether there is anything the display's own options panel can change.
   bool get adjustable => onTargetFps != null || onKeepAwake != null;
@@ -384,6 +391,7 @@ class _LiveDisplay extends StatelessWidget {
                             clock: clock,
                             calibration: calibration,
                             naming: naming,
+                            showHints: preferences.showModuleHints,
                           ),
                         ),
                   ),
@@ -711,6 +719,7 @@ class _RemoteCanvas extends StatelessWidget {
     required this.clock,
     required this.calibration,
     required this.naming,
+    required this.showHints,
   });
 
   final TabSpec tab;
@@ -718,6 +727,7 @@ class _RemoteCanvas extends StatelessWidget {
   final MeterClock clock;
   final Calibration calibration;
   final DynamicsNaming naming;
+  final bool showHints;
 
   @override
   Widget build(BuildContext context) {
@@ -752,6 +762,7 @@ class _RemoteCanvas extends StatelessWidget {
                     // items would be worse than none — so the title bar draws
                     // no button, rather than a button that swallows the tap.
                     onMenu: null,
+                    showHint: showHints,
                   ),
                 ),
             ],

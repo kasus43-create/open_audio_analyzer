@@ -136,6 +136,14 @@ plus a painter, reads the same `MeterSource`, and repaints from the same clock.
 A module that also owned its border and title treatment would drift from the
 other thirteen.
 
+Under each title is **one line saying what the module measures**, in
+Traditional Chinese — 「這在量什麼」 — for somebody reading these meters for the
+first time; a Number Box describes the metric it is set to. The line is words
+about the meter and never a reading, it steps aside on a module too short to
+keep it and a readable body, and **Settings → Appearance → Module
+descriptions** turns it off on this machine. On Linux the Chinese text needs a
+CJK font installed (Noto Sans CJK, for instance); macOS and Windows ship one.
+
 | Module | What it shows |
 |---|---|
 | **Number Box** | Any single measurement, as a number. |
@@ -147,9 +155,9 @@ other thirteen.
 | **Validator** | The delivery decision, as a table. `Checks` picks which criteria this one judges — LUFS-I, true peak, LRA and each dynamics floor the target sets — ticked in a menu that stays open, because choosing four of five through a menu that closes on every tap is four trips through it. A criterion switched off leaves the verdict as well as the table; a module with nothing left to check says so rather than passing. |
 | **Histogram** | Loudness against time: how the programme moved, and when it was over target. Both bands averaged over a window its menu names, and the whole recording in an overview strip along the floor — which is also the control: drag the frame on it to scroll back through the programme, scroll, pinch or wheel over it to change how much of the programme the plot shows. The time axis is elapsed time, so a scrolled plot still says where you are. |
 | **Loudness Distribution** | How much of the programme was spent at each loudness, bracketed between the two percentiles LRA is the distance between. The axis fits the programme, so a distribution occupying eight decibels is drawn across the module instead of into a fifth of it; `Scale` gives the whole −60 to 0 range back. |
-| **Spectrum Analyzer** | Level against frequency, log-spaced, tilted so a mix reads roughly flat, with a peak hold. `Source` picks which signal the bands are measured on: all channels, or the front pair's left, right, mid or side. `Range` sets how far below full scale the axis reaches — 60, 90 or 120 dB, 90 by default. Click or tap the plot for a **cursor**: a line at that frequency with a tag reading the frequency, the level there, its peak hold and the level A-weighted — dB(A), the IEC 61672-1 curve at the band's centre. Drag it to move it; tap the line, or click anywhere away from the module, to dismiss it. The tag prints the *measured* level, untilted, which under a tilt is not where the curve is drawn. |
+| **Spectrum Analyzer** | Level against frequency, log-spaced, tilted so a mix reads roughly flat, with a peak hold. `Source` picks which signal the bands are measured on: all channels, or the front pair's left, right, mid or side. `Range` sets how far below full scale the axis reaches — 60, 90 or 120 dB, 90 by default. `Ballistics…` sets the response time on a slider from 20 to 1000 ms — a time constant for the drawn curve, not a refresh rate, so every published frame is still folded in — the hold time from 0 to 10 seconds or forever, and the hold's fall rate from 3 to 60 dB/s. Click or tap the plot for a **cursor**: a line at that frequency with a tag reading the frequency, the level there, its peak hold and the level A-weighted — dB(A), the IEC 61672-1 curve at the band's centre. Drag it to move it; tap the line, or click anywhere away from the module, to dismiss it. The tag prints the *measured* level, untilted, which under a tilt is not where the curve is drawn. |
 | **Spectrogram** | Frequency against time, level as colour. `Source` is the analyser's, and changing it clears the record. `Colour` picks the ramp: the skin's own, its ground rising through the accent into the warning colour, or `Full RGB`, the spectrogram rainbow, which separates far more steps of level than two hues can. |
-| **Oscilloscope** | The waveform, one lane per channel or both overlaid: triggered at scope speeds, rolling from half a second up, locked to the DAW's bar grid when a plugin is attached, or swept from a transient. Height and threshold are sliders on the module, because both are chosen by watching the picture move; `AUTO` takes the threshold six decibels under the loudest transient, so the sweep starts inside the attack rather than on top of it. Overlaid, the `L R` legend beside them is a control too: clicking it swaps which channel is drawn in front of the other. `Colour: Full RGB` draws each column in its own balance of bass, mids and highs, so a kick is red, a hat is blue and a full-spectrum hit is white. |
+| **Oscilloscope** | The waveform, one lane per channel or both overlaid: triggered at scope speeds, rolling from half a second up — `Scroll speed…` sets the rolling width anywhere from 0.5 to 10 seconds, the slower scroll the longer span — locked to the DAW's bar grid when a plugin is attached, or swept from a transient. Height and threshold are sliders on the module, because both are chosen by watching the picture move; `AUTO` takes the threshold six decibels under the loudest transient, so the sweep starts inside the attack rather than on top of it. Overlaid, the `L R` legend beside them is a control too: clicking it swaps which channel is drawn in front of the other. `Colour: Full RGB` draws each column in its own balance of bass, mids and highs, so a kick is red, a hat is blue and a full-spectrum hit is white. |
 | **Phase Scope** | A goniometer: left against right, rotated so mono stands upright, `L`, `R` and `M` engraved at the axis ends, with balance and correlation riding the frame's edges as markers — correlation in the warning colour below zero. Needs two channels; on a mono source it says **MONO SOURCE** rather than drawing the straight line one produces. |
 | **Stereo Cloud** | Where each frequency sits in the stereo image over the last two seconds: one mark per band per frame, brighter and larger the louder, fading with age, placed at the pan pot's angle. |
 
@@ -628,11 +636,16 @@ you drag — as does any tablet mirroring the session — and each role prints i
 contrast ratio against the surface it has to be read on, with the ones below its
 floor marked. Nothing is written until you save.
 
-**Precision Instrument and Daylight cannot be changed or deleted.** They are the
-pair that proves the roles are semantic: Daylight inverts the entire lightness
-ordering, so a painter that had reached for "the dark one" instead of a role
-would be obvious immediately, and a reference point a file on disk can quietly
-redefine is not one. Editing either previews normally; **Save as new** keeps it.
+Three skins ship: **Precision Instrument** (the default), **Daylight** and
+**Night Studio** — a blue-black slate whose accent, warning and over colours
+read as green, amber and red.
+
+**The built-in skins cannot be changed or deleted.** Precision Instrument and
+Daylight are the pair that proves the roles are semantic: Daylight inverts the
+entire lightness ordering, so a painter that had reached for "the dark one"
+instead of a role would be obvious immediately, and a reference point a file on
+disk can quietly redefine is not one. Editing any of them previews normally;
+**Save as new** keeps it.
 
 A skin is a JSON file, and the editor changes nothing about that. It names as
 many of thirteen colour **roles** as it likes and inherits the rest, so changing

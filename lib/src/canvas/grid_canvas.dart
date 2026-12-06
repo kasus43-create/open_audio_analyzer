@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../clock/meter_clock.dart';
 import '../data/metric_reader.dart';
 import '../data/providers.dart';
+import '../panels/module_settings_panels.dart';
 import 'canvas_notice.dart';
 import 'menus.dart';
 import 'module_host.dart';
@@ -329,7 +330,16 @@ class _GridCanvasState extends ConsumerState<GridCanvas> {
         oaaMenuItem(
           context,
           _ModuleAction.response,
-          'Response: ${module.spectrumResponse.label}',
+          'Response: ${_responseLabel(module)}',
+        ),
+        // The three ballistics as numbers — response time, hold time, fall
+        // rate — in a panel of sliders, because each is a value on a
+        // continuous range and a menu of named steps cannot hold one. See
+        // `SpectrumBallistics`.
+        oaaMenuItem(
+          context,
+          _ModuleAction.ballistics,
+          'Ballistics: ${_ballisticsLabel(module.spectrumBallistics)}',
         ),
         // How far the drawn curve is rotated. See `SpectrumTilt` — it is a
         // view of the same measurement, and the module says which one is on.
@@ -401,8 +411,13 @@ class _GridCanvasState extends ConsumerState<GridCanvas> {
           oaaMenuItem(
             context,
             _ModuleAction.timeBase,
-            'Time base: ${module.scopeTimeBase.label}',
+            'Time base: ${module.scopeSpan.label}',
           ),
+        // The same setting as the row above, as a number: how many seconds
+        // the rolling width holds, which is how fast the waveform scrolls.
+        // See `ScopeSpan`.
+        if (module.scopeSync == ScopeSync.free)
+          oaaMenuItem(context, _ModuleAction.scrollSpeed, 'Scroll speed…'),
         if (module.scopeSync == ScopeSync.tempo)
           oaaMenuItem(
             context,
@@ -494,6 +509,14 @@ class _GridCanvasState extends ConsumerState<GridCanvas> {
         await _showSourceMenu(globalPosition, module);
       case _ModuleAction.response:
         await _showResponseMenu(globalPosition, module);
+      case _ModuleAction.ballistics:
+        await showSpectrumBallisticsPanel(
+          context,
+          initial: module.spectrumBallistics,
+          response: module.spectrumResponse,
+          onOption: (key, value) =>
+              _controller.setModuleOption(module.id, key, value),
+        );
       case _ModuleAction.tilt:
         await _showTiltMenu(globalPosition, module);
       case _ModuleAction.range:
@@ -504,6 +527,13 @@ class _GridCanvasState extends ConsumerState<GridCanvas> {
         await _showDistributionScaleMenu(globalPosition, module);
       case _ModuleAction.timeBase:
         await _showTimeBaseMenu(globalPosition, module);
+      case _ModuleAction.scrollSpeed:
+        await showScopeScrollPanel(
+          context,
+          initial: module.scopeSpan,
+          onOption: (key, value) =>
+              _controller.setModuleOption(module.id, key, value),
+        );
       case _ModuleAction.sync:
         await _showSyncMenu(globalPosition, module);
       case _ModuleAction.division:
@@ -596,13 +626,36 @@ class _GridCanvasState extends ConsumerState<GridCanvas> {
             context,
             response,
             response.label,
-            selected: response == current,
+            selected:
+                response == current &&
+                module.spectrumBallistics.responseSeconds == null,
           ),
       ],
     );
 
     if (response == null || !mounted) return;
     _controller.setModuleOption(module.id, 'response', response.id);
+    // A preset picked here replaces a time constant dragged in the
+    // ballistics panel — the menu says which row is ticked, and a tick on
+    // `Normal` over a curve following at 800 ms would be the menu lying.
+    _controller.setModuleOption(module.id, 'response_ms', null);
+  }
+
+  /// The Response row's value: the preset's name, or the time constant when
+  /// one has been set in the ballistics panel.
+  static String _responseLabel(ModuleSpec module) {
+    final seconds = module.spectrumBallistics.responseSeconds;
+    return seconds == null
+        ? module.spectrumResponse.label
+        : '${(seconds * 1000).round()} ms';
+  }
+
+  static String _ballisticsLabel(SpectrumBallistics b) {
+    final hold = b.holdsForever
+        ? 'hold ∞'
+        : 'hold ${b.holdSeconds.toStringAsFixed(1)} s, '
+              '${b.fallDbPerSecond.round()} dB/s';
+    return hold;
   }
 
   Future<void> _showTiltMenu(Offset globalPosition, ModuleSpec module) async {
@@ -696,12 +749,20 @@ class _GridCanvasState extends ConsumerState<GridCanvas> {
       position: menuPositionAt(context, globalPosition),
       items: [
         for (final base in ScopeTimeBase.values)
-          oaaMenuItem(context, base, base.label, selected: base == current),
+          oaaMenuItem(
+            context,
+            base,
+            base.label,
+            selected: base == current && module.options['roll_s'] == null,
+          ),
       ],
     );
 
     if (base == null || !mounted) return;
     _controller.setModuleOption(module.id, 'timeBase', base.id);
+    // A preset replaces a span dragged on the scroll-speed slider, for the
+    // reason the Response menu clears `response_ms`.
+    _controller.setModuleOption(module.id, 'roll_s', null);
   }
 
   Future<void> _showSyncMenu(Offset globalPosition, ModuleSpec module) async {
@@ -855,6 +916,7 @@ class _GridCanvasState extends ConsumerState<GridCanvas> {
     final workspace = ref.watch(workspaceProvider);
     final calibration = ref.watch(calibrationProvider);
     final naming = ref.watch(dynamicsNamingProvider);
+    final showHints = ref.watch(showModuleHintsProvider);
     final tab = workspace.tab;
 
     // The `Focus` stays and the bindings do not — see the class comment. It is
@@ -915,6 +977,7 @@ class _GridCanvasState extends ConsumerState<GridCanvas> {
                     calibration,
                     naming,
                     selected: module.id == workspace.selectedModuleId,
+                    showHint: showHints,
                   ),
 
                 // Top: the drag preview. Repaints from its own notifier and
@@ -978,6 +1041,7 @@ class _GridCanvasState extends ConsumerState<GridCanvas> {
     Calibration calibration,
     DynamicsNaming naming, {
     required bool selected,
+    required bool showHint,
   }) {
     final rect = geometry.rectFor(module.rect);
     final gripTouch = math.max(
@@ -1006,6 +1070,7 @@ class _GridCanvasState extends ConsumerState<GridCanvas> {
         calibration: calibration,
         naming: naming,
         selected: selected,
+        showHint: showHint,
         gripSize: _gripSize,
         gripTouchSize: gripTouch,
         handleTouchHeight: handleTouch,
@@ -1047,6 +1112,8 @@ enum _ModuleAction {
   grid,
   stereo,
   colorRamp,
+  ballistics,
+  scrollSpeed,
 
   duplicate,
   delete,
@@ -1061,6 +1128,7 @@ class _ModuleSlot extends StatelessWidget {
     required this.calibration,
     required this.naming,
     required this.selected,
+    required this.showHint,
     required this.gripSize,
     required this.gripTouchSize,
     required this.handleTouchHeight,
@@ -1079,6 +1147,9 @@ class _ModuleSlot extends StatelessWidget {
   final Calibration calibration;
   final DynamicsNaming naming;
   final bool selected;
+
+  /// See `ModuleHost.showHint`.
+  final bool showHint;
   final double gripSize;
 
   /// The grip's target for a finger, already clamped out of the title bar by
@@ -1209,6 +1280,7 @@ class _ModuleSlot extends StatelessWidget {
               selected: selected,
               onMenu: () => onMenu(_centreOf(context)),
               onOption: onOption,
+              showHint: showHint,
             ),
           ),
 

@@ -316,6 +316,7 @@ class RemoteDisplayRoute extends ConsumerWidget {
         onTargetFps: controller.setTargetFps,
         keepAwake: settings.keepDisplayAwake,
         onKeepAwake: controller.setKeepDisplayAwake,
+        showModuleHints: settings.showModuleHints,
       ),
     );
   }
